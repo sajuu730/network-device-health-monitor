@@ -22,7 +22,7 @@ One asynchronous I/O thread receives UDP datagrams and dispatches validated even
 ## Quick start (Linux / WSL)
 
 ```bash
-sudo apt-get install g++ cmake libboost-dev python3
+sudo apt-get install g++ make cmake libboost-dev python3
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure
@@ -45,7 +45,7 @@ docker compose up --build -d collector prometheus grafana
 docker compose run --rm simulator
 ```
 
-Open Grafana at http://localhost:3000 (default admin/admin; change the password), Prometheus at http://localhost:9090, and collector metrics at http://localhost:9100/metrics. The dashboard is provisioned automatically. Docker and Grafana startup were not verified in the development environment because Docker was unavailable.
+Open Grafana at http://localhost:3000 (default admin/admin; change the password), Prometheus at http://localhost:9090, and collector metrics at http://localhost:9100/metrics. The dashboard is provisioned automatically. Docker and Grafana startup were verified by the subsequent container smoke workflow linked below.
 
 ## Wire protocol
 
@@ -67,7 +67,7 @@ See [raw results](benchmarks/results.json). Linux loopback, four workers, 3-seco
 | 50,000 | 150,000 | 150,000 | 49,923 | 1 ms | 0 |
 | 100,000 | 300,000 | 271,871 | 90,418 | 2.5 ms | 28,129 |
 
-These are short local runs, not production SLAs. UDP losses may occur before the application sees a datagram. The unprocessed count is sender success minus collector processed count; this is not identical to the application drop metric. p99 is a histogram bucket upper bound for accepted processed events, not exact or end-to-end latency. No million-device benchmark was performed.
+These are short local runs, not production SLAs. UDP losses may occur before the application sees a datagram. The unprocessed count is sender success minus collector processed count; this is not identical to the application drop metric. p99 is a histogram bucket upper bound for accepted processed events, not exact or end-to-end latency. A later million-device run is documented below.
 
 ## Operational tradeoffs and next steps
 
@@ -82,7 +82,7 @@ python3 tests/integration.py
 python3 benchmarks/scale.py --devices 1000000 --rate 50000 --seconds 60
 ```
 
-The million-device scenario is a test target, not an achieved benchmark. Report observed unique devices, sender-to-collector loss, and p99 together. Optional Kafka delivery is implemented through the durable local outbox; benchmark numbers above were measured without it.
+The million-device scenario has been executed successfully; see the verified results below. Report observed unique devices, sender-to-collector loss, and p99 together. Optional Kafka delivery is implemented through the durable local outbox; benchmark numbers above were measured without it.
 
 ## Optional durable Kafka alerts
 
@@ -91,7 +91,7 @@ docker compose -f compose.yaml -f compose.kafka.yaml up --build -d
 docker compose -f compose.yaml -f compose.kafka.yaml run --rm simulator
 ```
 
-The C++ collector persists alert transitions to a filesystem spool; a separate relay publishes to Kafka with acknowledgment, persisted retry budgets, exponential backoff, jitter and a local durable DLQ. See [delivery semantics and failure modes](docs/alert-delivery.md). Delivery is at-least-once for successfully spooled events; consumer deduplication is required. CI includes relay fault tests and a million-device offered-load scenario; inspect uploaded artifacts for measured results. No new throughput claim is made until those artifacts are inspected.
+The C++ collector persists alert transitions to a filesystem spool; a separate relay publishes to Kafka with acknowledgment, persisted retry budgets, exponential backoff, jitter and a local durable DLQ. See [delivery semantics and failure modes](docs/alert-delivery.md). Delivery is at-least-once for successfully spooled events; consumer deduplication is required. CI includes relay fault tests and a million-device offered-load scenario; inspect uploaded artifacts for measured results. The verified benchmark below records the observed throughput.
 
 ## Verified million-device benchmark
 
@@ -108,3 +108,7 @@ Source: [GitHub Actions run 3, benchmark artifact](https://github.com/sajuu730/n
 | Workers | 4 |
 
 Linux CI loopback benchmark, optional outbox disabled. This is not a production SLA or end-to-end network latency measurement. [Subsequent successful CI run including container smoke tests](https://github.com/sajuu730/network-device-health-monitor/actions/runs/50025122139).
+
+## Project status and roadmap
+
+Active development. See [ROADMAP.md](ROADMAP.md) and [open engineering issues](https://github.com/sajuu730/network-device-health-monitor/issues). Current benchmark evidence covers a single Linux collector with the optional outbox disabled. Multi-node failover and production network protocol integrations are not yet implemented.
