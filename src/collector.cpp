@@ -1,6 +1,7 @@
 #include <utility>
 #include <boost/asio.hpp>
 #include "core.hpp"
+#include "outbox.hpp"
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -10,7 +11,7 @@ class Collector {
  io_context io; udp::socket sock; tcp::acceptor http; signal_set signals;
  std::array<char,2048> buf{}; udp::endpoint peer;
  struct Shard { std::unique_ptr<thread_pool> pool; std::unordered_map<uint64_t,Window> state; };
- std::vector<Shard> shards; Stats stats; static constexpr uint64_t limit=65536, device_limit=1000000;
+ std::vector<Shard> shards; Stats stats; Outbox outbox; static constexpr uint64_t limit=65536, device_limit=1000000;
  void receive(){ sock.async_receive_from(buffer(buf),peer,[this](boost::system::error_code ec,size_t n){
   if(ec){ if(ec==error::operation_aborted || !sock.is_open())return; ++stats.received; ++stats.invalid; receive(); return; }
   auto start=Clock::now(); ++stats.received;
@@ -22,7 +23,7 @@ class Collector {
     auto old=stats.devices.fetch_add(1); if(old>=device_limit){--stats.devices;++stats.dropped;--stats.pending;return;}
     it=shard.state.try_emplace(e.device).first;
    }
-   if(it->second.update(e)) ++stats.alerts;
+   if(it->second.update(e)) { ++stats.alerts; if(!outbox.append(e)) ++stats.outbox_errors; }
    stats.observe(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-start).count()); ++stats.processed; --stats.pending;
   }); }
   receive();

@@ -51,7 +51,7 @@ Open Grafana at http://localhost:3000 (default admin/admin; change the password)
 
 One ASCII UDP datagram: `device_id cpu_percent link_errors latency_ms`, e.g. `42 96 12 250`. Device IDs must be positive and CPU must be 0–100; malformed input is rejected. Link errors represent an interval count, not a lifetime counter. The simulator injects an anomaly every 997 events using deterministic random seed 42.
 
-Rules: CPU >= 90%, link errors >= 10, latency >= 200 ms, or latency > 2.5 times the previous rolling average and > 30 ms after eight samples. Each device has a 16-sample ring. Alerts count transitions into an abnormal state; recovery re-arms detection. Alerts currently increment an aggregate counter; no durable event sink is included.
+Rules: CPU >= 90%, link errors >= 10, latency >= 200 ms, or latency > 2.5 times the previous rolling average and > 30 ms after eight samples. Each device has a 16-sample ring. Alerts count transitions into an abnormal state; recovery re-arms detection. Alerts increment an aggregate counter and optionally persist to a filesystem outbox for Kafka delivery.
 
 ## Reproduce measured results
 
@@ -71,7 +71,7 @@ These are short local runs, not production SLAs. UDP losses may occur before the
 
 ## Operational tradeoffs and next steps
 
-See [runbook](docs/runbook.md) and [design decisions](docs/design.md). Current scope: local prototype, no TLS/authentication, durable alert store, Kafka, state expiration, horizontal partitioning, or replay protection. Do not expose ports to untrusted networks. Improve receive batching and parsing, add sequence IDs and kernel-drop instrumentation, then repeat sustained tests across hosts before making production capacity claims.
+See [runbook](docs/runbook.md) and [design decisions](docs/design.md). Current scope: local prototype, no TLS/authentication, state expiration, horizontal partitioning, or replay protection. Do not expose ports to untrusted networks. Improve receive batching and parsing, add sequence IDs and kernel-drop instrumentation, then repeat sustained tests across hosts before making production capacity claims.
 
 ## Reliability and scale validation
 
@@ -82,4 +82,13 @@ python3 tests/integration.py
 python3 benchmarks/scale.py --devices 1000000 --rate 50000 --seconds 60
 ```
 
-The million-device scenario is a test target, not an achieved benchmark. Report observed unique devices, sender-to-collector loss, and p99 together. Kafka and durable alert delivery remain future work.
+The million-device scenario is a test target, not an achieved benchmark. Report observed unique devices, sender-to-collector loss, and p99 together. Optional Kafka delivery is implemented through the durable local outbox; benchmark numbers above were measured without it.
+
+## Optional durable Kafka alerts
+
+```bash
+docker compose -f compose.yaml -f compose.kafka.yaml up --build -d
+docker compose -f compose.yaml -f compose.kafka.yaml run --rm simulator
+```
+
+The C++ collector persists alert transitions to a filesystem spool; a separate relay publishes to Kafka with acknowledgment, persisted retry budgets, exponential backoff, jitter and a local durable DLQ. See [delivery semantics and failure modes](docs/alert-delivery.md). Delivery is at-least-once for successfully spooled events; consumer deduplication is required. CI includes relay fault tests and a million-device offered-load scenario; inspect uploaded artifacts for measured results. No new throughput claim is made until those artifacts are inspected.

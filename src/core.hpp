@@ -42,12 +42,13 @@ struct Window {
 };
 struct Stats {
  std::atomic<uint64_t> received{0},processed{0},invalid{0},dropped{0},alerts{0},devices{0},pending{0};
+ std::atomic<uint64_t> outbox_errors{0};
  static constexpr std::array<uint64_t,12> bounds{10,25,50,100,250,500,1000,2500,5000,10000,50000,250000};
  std::array<std::atomic<uint64_t>,13> hist{}; std::atomic<uint64_t> sum_us{0};
  void observe(uint64_t us){ ++hist[std::lower_bound(bounds.begin(),bounds.end(),us)-bounds.begin()]; sum_us+=us; }
  std::string metrics() const {
   std::ostringstream o;
-  o<<"# TYPE telemetry_processed_total counter\ntelemetry_processed_total "<<processed<<"\ntelemetry_received_total "<<received<<"\ntelemetry_invalid_total "<<invalid<<"\ntelemetry_dropped_total "<<dropped<<"\ntelemetry_alerts_total "<<alerts<<"\ntelemetry_devices "<<devices<<"\ntelemetry_pending "<<pending<<"\n# TYPE telemetry_processing_seconds histogram\n";
+  o<<"# TYPE telemetry_processed_total counter\ntelemetry_processed_total "<<processed<<"\ntelemetry_received_total "<<received<<"\ntelemetry_invalid_total "<<invalid<<"\ntelemetry_dropped_total "<<dropped<<"\ntelemetry_alerts_total "<<alerts<<"\ntelemetry_devices "<<devices<<"\ntelemetry_outbox_errors_total "<<outbox_errors<<"\ntelemetry_pending "<<pending<<"\n# TYPE telemetry_processing_seconds histogram\n";
   uint64_t n=0; for(size_t i=0;i<bounds.size();++i){ n+=hist[i]; o<<"telemetry_processing_seconds_bucket{le=\""<<bounds[i]/1e6<<"\"} "<<n<<'\n'; }
   n+=hist.back(); o<<"telemetry_processing_seconds_bucket{le=\"+Inf\"} "<<n<<"\ntelemetry_processing_seconds_count "<<n<<"\ntelemetry_processing_seconds_sum "<<sum_us.load()/1e6<<'\n'; return o.str();
  }

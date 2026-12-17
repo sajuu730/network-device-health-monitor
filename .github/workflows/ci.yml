@@ -15,6 +15,7 @@ jobs:
       - run: cmake --build build -j2
       - run: ctest --test-dir build --output-on-failure
       - run: python3 tests/integration.py
+      - run: python3 tests/test_relay.py
       - run: python3 benchmarks/run.py > benchmark.json
       - uses: actions/upload-artifact@v4
         with:
@@ -44,3 +45,15 @@ jobs:
       - run: curl -fsS http://localhost:9100/metrics
       - if: always()
         run: docker compose logs && docker compose down -v
+  scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libboost-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2
+      - run: python3 benchmarks/scale.py --devices 1000000 --rate 50000 --seconds 60 > scale.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: million-device-scale-results
+          path: scale.json
