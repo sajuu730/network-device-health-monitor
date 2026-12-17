@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <charconv>
+#include <string_view>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -11,9 +13,22 @@
 #include <optional>
 #include <algorithm>
 struct Event { uint64_t device; double cpu; uint64_t errors; double latency; };
-inline std::optional<Event> parse(const std::string& s) {
- Event e{}; std::istringstream in(s); std::string extra;
- if (!(in>>e.device>>e.cpu>>e.errors>>e.latency) || (in>>extra) || e.device==0 || e.device>1000000000 || e.errors>1000000000 || !std::isfinite(e.cpu)|| !std::isfinite(e.latency)||e.cpu<0||e.cpu>100||e.latency<0||e.latency>600000) return {};
+inline std::optional<Event> parse(std::string_view s) {
+ Event e{};
+ auto field=[&](auto& value) {
+  auto begin=s.find_first_not_of(" \t\r\n");
+  if(begin==std::string_view::npos)return false;
+  s.remove_prefix(begin);
+  auto end=s.find_first_of(" \t\r\n");
+  auto token=s.substr(0,end);
+  auto result=std::from_chars(token.data(),token.data()+token.size(),value);
+  s.remove_prefix(token.size());
+  return result.ec==std::errc{} && result.ptr==token.data()+token.size();
+ };
+ if(!field(e.device)||!field(e.cpu)||!field(e.errors)||!field(e.latency)||
+ s.find_first_not_of(" \t\r\n")!=std::string_view::npos||
+ e.device==0||e.device>1000000000||e.errors>1000000000||
+ !std::isfinite(e.cpu)||!std::isfinite(e.latency)||e.cpu<0||e.cpu>100||e.latency<0||e.latency>600000)return {};
  return e;
 }
 struct Window {

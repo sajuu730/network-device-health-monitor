@@ -1,16 +1,46 @@
 name: C++ CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libboost-dev clang
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+      - run: cmake --build build -j2
+      - run: ctest --test-dir build --output-on-failure
+      - run: python3 tests/integration.py
+      - run: python3 benchmarks/run.py > benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ matrix.compiler }}
+          path: benchmark.json
+  sanitizers:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libboost-dev
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug '-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer'
       - run: cmake --build build -j2
       - run: ctest --test-dir build --output-on-failure
-      - run: python3 benchmarks/run.py > benchmark.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: benchmark
-          path: benchmark.json
+      - run: python3 tests/integration.py
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d collector prometheus grafana
+      - run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:9100/health && curl -fsS http://localhost:9090/-/ready && curl -fsS http://localhost:3000/api/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: docker compose run --rm simulator collector 9000 1000 1000 3
+      - run: curl -fsS http://localhost:9100/metrics
+      - if: always()
+        run: docker compose logs && docker compose down -v

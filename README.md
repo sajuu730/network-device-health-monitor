@@ -1,5 +1,7 @@
 # Network Device Health Monitor
 
+[![C++ CI](https://github.com/sajuu730/network-device-health-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/sajuu730/network-device-health-monitor/actions/workflows/ci.yml)
+
 A C++20 prototype for high-throughput switch telemetry collection, per-device anomaly detection and operational visibility. Built to explore asynchronous networking, bounded concurrency and overload behavior rather than claim production-scale deployment.
 
 ## Architecture
@@ -70,3 +72,14 @@ These are short local runs, not production SLAs. UDP losses may occur before the
 ## Operational tradeoffs and next steps
 
 See [runbook](docs/runbook.md) and [design decisions](docs/design.md). Current scope: local prototype, no TLS/authentication, durable alert store, Kafka, state expiration, horizontal partitioning, or replay protection. Do not expose ports to untrusted networks. Improve receive batching and parsing, add sequence IDs and kernel-drop instrumentation, then repeat sustained tests across hosts before making production capacity claims.
+
+## Reliability and scale validation
+
+The updated implementation uses allocation-free field parsing via `std::from_chars`, handles fragmented HTTP request headers, and adds concurrent sender integration tests. CI runs GCC, Clang, ASan/UBSan and a Docker Compose smoke test. Historical results above predate these changes; use the CI artifacts for current measurements.
+
+```bash
+python3 tests/integration.py
+python3 benchmarks/scale.py --devices 1000000 --rate 50000 --seconds 60
+```
+
+The million-device scenario is a test target, not an achieved benchmark. Report observed unique devices, sender-to-collector loss, and p99 together. Kafka and durable alert delivery remain future work.
