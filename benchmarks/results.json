@@ -1,0 +1,43 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "workers": 4,
+  "transport": "UDP loopback",
+  "results": [
+    {
+      "devices_target": 10000,
+      "devices_seen": 10000,
+      "target_eps": 20000,
+      "sent": 60000,
+      "processed": 60000,
+      "elapsed_seconds": 3.006,
+      "processed_per_second": 19961,
+      "unprocessed": 0,
+      "p99_bucket_upper_ms": 1,
+      "alerts": 61
+    },
+    {
+      "devices_target": 50000,
+      "devices_seen": 50000,
+      "target_eps": 50000,
+      "sent": 150000,
+      "processed": 150000,
+      "elapsed_seconds": 3.005,
+      "processed_per_second": 49923,
+      "unprocessed": 0,
+      "p99_bucket_upper_ms": 1,
+      "alerts": 151
+    },
+    {
+      "devices_target": 100000,
+      "devices_seen": 100000,
+      "target_eps": 100000,
+      "sent": 300000,
+      "processed": 271871,
+      "elapsed_seconds": 3.007,
+      "processed_per_second": 90418,
+      "unprocessed": 28129,
+      "p99_bucket_upper_ms": 2.5,
+      "alerts": 271
+    }
+  ]
+}

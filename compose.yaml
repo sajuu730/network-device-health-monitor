@@ -1,0 +1,19 @@
+services:
+  collector:
+    build: .
+    ports: ["127.0.0.1:9000:9000/udp", "127.0.0.1:9100:9100"]
+  simulator:
+    build: .
+    profiles: [load]
+    entrypoint: ["/usr/local/bin/simulator"]
+    command: ["collector", "9000", "10000", "20000", "30"]
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
