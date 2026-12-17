@@ -1,0 +1,14 @@
+{
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "devices_target": 1000000,
+  "devices_seen": 1000000,
+  "workers": 4,
+  "offered_rate": 50000,
+  "sent": 3000000,
+  "processed": 3000000,
+  "processed_per_second": 49998.382922300494,
+  "loss_fraction": 0,
+  "application_drops": 0,
+  "p99_upper_ms": 0.1,
+  "elapsed_seconds": 60.00194055600001
+}

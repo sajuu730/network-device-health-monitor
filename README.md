@@ -92,3 +92,19 @@ docker compose -f compose.yaml -f compose.kafka.yaml run --rm simulator
 ```
 
 The C++ collector persists alert transitions to a filesystem spool; a separate relay publishes to Kafka with acknowledgment, persisted retry budgets, exponential backoff, jitter and a local durable DLQ. See [delivery semantics and failure modes](docs/alert-delivery.md). Delivery is at-least-once for successfully spooled events; consumer deduplication is required. CI includes relay fault tests and a million-device offered-load scenario; inspect uploaded artifacts for measured results. No new throughput claim is made until those artifacts are inspected.
+
+## Verified million-device benchmark
+
+Source: [GitHub Actions run 3, benchmark artifact](https://github.com/sajuu730/network-device-health-monitor/actions/runs/50024349991/artifacts/17102655192), commit `65dfa83`. See [raw JSON](benchmarks/million-device-ci.json).
+
+| Metric | Observed |
+|---|---:|
+| Unique simulated devices | 1,000,000 |
+| Events sent / processed | 3,000,000 / 3,000,000 |
+| Throughput | 49,998 events/s |
+| p99 collector latency bucket upper bound | 0.1 ms |
+| Observed loss | 0% |
+| Duration | 60.002 s |
+| Workers | 4 |
+
+Linux CI loopback benchmark, optional outbox disabled. This is not a production SLA or end-to-end network latency measurement. [Subsequent successful CI run including container smoke tests](https://github.com/sajuu730/network-device-health-monitor/actions/runs/50025122139).
